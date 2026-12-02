@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Faculty Workload & Timetable Management System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+
+  <!-- ==================== LOGIN SCREEN ==================== -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="bg-indigo-600 p-6 text-white text-center">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-white/20 mb-3">
+          <i data-lucide="calendar-clock" class="w-7 h-7"></i>
+        </div>
+        <h1 class="text-xl font-bold tracking-tight">Dept. of Computer Science & Engg.</h1>
+        <p class="text-indigo-100 text-sm mt-1">Faculty Workload & Timetable Portal</p>
+      </div>
+
+      <!-- Role Tabs -->
+      <div class="flex border-b border-slate-200">
+        <button id="tab-admin" onclick="switchLoginTab('admin')" class="flex-1 py-3 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600 bg-indigo-50/50 transition">
+          Admin Login
+        </button>
+        <button id="tab-faculty" onclick="switchLoginTab('faculty')" class="flex-1 py-3 text-sm font-semibold text-slate-500 hover:text-slate-700 transition">
+          Faculty / General Login
+        </button>
+      </div>
+
+      <!-- Admin Form -->
+      <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Admin Username</label>
+          <input type="text" id="admin-user" value="admin" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Password</label>
+          <input type="password" id="admin-pass" value="admin123" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm" />
+        </div>
+        <p id="login-error" class="text-xs text-red-600 hidden">Invalid credentials. Use admin / admin123.</p>
+        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg shadow transition flex items-center justify-center gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4"></i> Sign In as Admin
+        </button>
+        <div class="bg-slate-100 p-3 rounded-lg text-xs text-slate-600 flex justify-between">
+          <span>Demo Credentials:</span>
+          <span class="font-mono font-semibold">admin / admin123</span>
+        </div>
+      </form>
+
+      <!-- Faculty / General Form -->
+      <form id="faculty-login-form" onsubmit="handleFacultyLogin(event)" class="p-6 space-y-4 hidden">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Select Faculty Profile (or General View)</label>
+          <select id="faculty-select-login" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-white">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Access Code (Optional for Demo)</label>
+          <input type="password" value="faculty123" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm" />
+        </div>
+        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-lg shadow transition flex items-center justify-center gap-2">
+          <i data-lucide="user-check" class="w-4 h-4"></i> Enter Faculty & General Portal
+        </button>
+        <p class="text-xs text-slate-500 text-center">View individual timetables, assigned subjects, workload limits, and department duties.</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APPLICATION ==================== -->
+  <div id="app-screen" class="hidden min-h-screen flex flex-col">
+    <!-- Top Navbar -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30 no-print">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="bg-indigo-600 p-2 rounded-lg">
+            <i data-lucide="layers" class="w-5 h-5 text-white"></i>
+          </div>
+          <div>
+            <span class="font-bold text-base sm:text-lg tracking-tight block leading-none">CSE Workload Manager</span>
+            <span id="role-badge" class="text-[11px] uppercase tracking-wider text-indigo-300 font-semibold">Admin Mode</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button onclick="window.print()" class="hidden sm:flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-700 transition">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Report
+          </button>
+          <button id="reset-demo-btn" onclick="resetDemoData()" class="hidden sm:flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-700 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset Data
+          </button>
+          <button onclick="logout()" class="flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Logout
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-6">
+
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase text-slate-400">Total Faculty</p>
+            <p id="stat-faculty" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+          </div>
+          <div class="p-3 bg-indigo-50 text-indigo-600 rounded-xl"><i data-lucide="users" class="w-6 h-6"></i></div>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase text-slate-400">Assigned Subjects</p>
+            <p id="stat-subjects" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+          </div>
+          <div class="p-3 bg-emerald-50 text-emerald-600 rounded-xl"><i data-lucide="book-open" class="w-6 h-6"></i></div>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase text-slate-400">Weekly Dept. Hours</p>
+            <p id="stat-hours" class="text-2xl font-bold text-slate-800 mt-1">0 hrs</p>
+          </div>
+          <div class="p-3 bg-amber-50 text-amber-600 rounded-xl"><i data-lucide="clock" class="w-6 h-6"></i></div>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase text-slate-400">Overloaded Faculty</p>
+            <p id="stat-overload" class="text-2xl font-bold text-rose-600 mt-1">0</p>
+          </div>
+          <div class="p-3 bg-rose-50 text-rose-600 rounded-xl"><i data-lucide="alert-triangle" class="w-6 h-6"></i></div>
+        </div>
+      </div>
+
+      <!-- Navigation Sub-Tabs -->
+      <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3 no-print">
+        <button onclick="showSection('overview')" id="nav-overview" class="nav-btn bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">
+          Workload Overview
+        </button>
+        <button onclick="showSection('timetable')" id="nav-timetable" class="nav-btn bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 px-4 py-2 rounded-lg text-sm font-semibold transition">
+          Class Timetable
+        </button>
+        <button onclick="showSection('responsibilities')" id="nav-responsibilities" class="nav-btn bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 px-4 py-2 rounded-lg text-sm font-semibold transition">
+          Dept. Responsibilities
+        </button>
+        <button onclick="showSection('admin-panel')" id="nav-admin-panel" class="nav-btn admin-only bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 px-4 py-2 rounded-lg text-sm font-semibold transition">
+          + Manage Data (Admin Input)
+        </button>
+      </div>
+
+      <!-- ==================== SECTION 1: WORKLOAD OVERVIEW ==================== -->
+      <section id="sec-overview" class="space-y-6">
+        <!-- Filter Bar for Faculty/General View -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
+          <div class="flex items-center gap-2">
+            <i data-lucide="filter" class="w-4 h-4 text-indigo-600"></i>
+            <span class="text-sm font-semibold text-slate-700">Filter by Faculty:</span>
+          </div>
+          <select id="filter-faculty-select" onchange="renderAll()" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none sm:w-72">
+            <option value="ALL">All Department Faculty</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Workload Table -->
+          <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex justify-between items-center">
+              <h2 class="font-bold text-slate-800">Faculty Subject & Workload Allocation</h2>
+              <span class="text-xs text-slate-500">Max Limit: 16 hrs/week (Prof/Assoc), 18 hrs/week (Asst)</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <th class="p-3.5">Faculty Name</th>
+                    <th class="p-3.5">Assigned Subjects & Sem</th>
+                    <th class="p-3.5 text-center">Hours / Limit</th>
+                    <th class="p-3.5 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="workload-table-body" class="divide-y divide-slate-100 text-sm">
+                  <!-- Populated via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Workload Bar Chart -->
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+            <div>
+              <h2 class="font-bold text-slate-800 mb-1">Weekly Hours Comparison</h2>
+              <p class="text-xs text-slate-500 mb-4">Theory + Lab contact hours per faculty</p>
+            </div>
+            <div class="relative h-64">
+              <canvas id="workloadChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SECTION 2: CLASS TIMETABLE ==================== -->
+      <section id="sec-timetable" class="hidden space-y-4">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="font-bold text-slate-800">Weekly Master Timetable (5th Semester CSE)</h2>
+              <p class="text-xs text-slate-500">Displays room numbers, subject codes, and assigned faculty</p>
+            </div>
+            <select id="timetable-faculty-filter" onchange="renderTimetable()" class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white no-print">
+              <option value="ALL">Show Complete Class Timetable</option>
+            </select>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-900 text-white text-xs uppercase">
+                  <th class="p-3 border-r border-slate-700">Day</th>
+                  <th class="p-3 border-r border-slate-700">09:00 - 10:00</th>
+                  <th class="p-3 border-r border-slate-700">10:00 - 11:00</th>
+                  <th class="p-3 border-r border-slate-700">11:15 - 12:15</th>
+                  <th class="p-3 border-r border-slate-700">12:15 - 01:15</th>
+                  <th class="p-3">02:00 - 04:00 (Lab / Tutorial)</th>
+                </tr>
+              </thead>
+              <tbody id="timetable-body" class="divide-y divide-slate-200">
+                <!-- Populated via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SECTION 3: DEPARTMENTAL RESPONSIBILITIES ==================== -->
+      <section id="sec-responsibilities" class="hidden">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200">
+            <h2 class="font-bold text-slate-800">Departmental Portfolios & Administrative Responsibilities</h2>
+            <p class="text-xs text-slate-500">Additional non-teaching roles assigned across CSE faculty</p>
+          </div>
+          <div id="responsibilities-grid" class="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SECTION 4: ADMIN DATA ENTRY PANEL ==================== -->
+      <section id="sec-admin-panel" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          
+          <!-- Form 1: Add New Faculty -->
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-800 mb-3 flex items-center gap-2">
+              <i data-lucide="user-plus" class="w-4 h-4 text-indigo-600"></i> 1. Add New Faculty Member
+            </h3>
+            <form onsubmit="addFaculty(event)" class="space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input type="text" id="new-fac-name" placeholder="Full Name (e.g., Dr. R. Sharma)" required class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+                <select id="new-fac-desig" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                  <option value="Professor">Professor (Max 14h)</option>
+                  <option value="Associate Professor">Associate Professor (Max 16h)</option>
+                  <option value="Assistant Professor" selected>Assistant Professor (Max 18h)</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input type="text" id="new-fac-role" placeholder="Dept. Responsibility (e.g., NBA Coordinator)" required class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+                <input type="number" id="new-fac-max" value="18" min="6" max="24" placeholder="Max Weekly Hours" required class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+              </div>
+              <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">
+                + Add Faculty
+              </button>
+            </form>
+          </div>
+
+          <!-- Form 2: Assign Subject & Workload -->
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-800 mb-3 flex items-center gap-2">
+              <i data-lucide="book-plus" class="w-4 h-4 text-emerald-600"></i> 2. Assign Subject & Weekly Hours
+            </h3>
+            <form onsubmit="assignSubject(event)" class="space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <select id="assign-fac-select" required class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                  <!-- Populated dynamically -->
+                </select>
+                <input type="text" id="new-sub-code" placeholder="Subject Code (e.g., BCS503)" required class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input type="text" id="new-sub-name" placeholder="Subject Name (e.g., Theory of Computation)" required class="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+                <select id="new-sub-type" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                  <option value="Theory (4h)">Theory (4 hrs)</option>
+                  <option value="Theory (3h)">Theory (3 hrs)</option>
+                  <option value="Lab (2h)">Lab (2 hrs)</option>
+                </select>
+              </div>
+              <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">
+                + Allocate Subject
+              </button>
+            </form>
+          </div>
+
+          <!-- Form 3: Update Timetable Slot -->
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm lg:col-span-2">
+            <h3 class="font-bold text-slate-800 mb-3 flex items-center gap-2">
+              <i data-lucide="calendar-plus" class="w-4 h-4 text-amber-600"></i> 3. Update Class Timetable Slot
+            </h3>
+            <form onsubmit="updateTimetableSlot(event)" class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+              <select id="tt-day" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                <option>Monday</option>
+                <option>Tuesday</option>
+                <option>Wednesday</option>
+                <option>Thursday</option>
+                <option>Friday</option>
+              </select>
+              <select id="tt-slot" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                <option value="0">09:00 - 10:00</option>
+                <option value="1">10:00 - 11:00</option>
+                <option value="2">11:15 - 12:15</option>
+                <option value="3">12:15 - 01:15</option>
+                <option value="4">02:00 - 04:00 (Lab)</option>
+              </select>
+              <select id="tt-faculty" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                <!-- Populated dynamically -->
+              </select>
+              <input type="text" id="tt-subject" placeholder="Subject & Room (e.g., BCS503 - LH201)" required class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+              <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">
+                Save Slot
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+  <script>
+    // Initial Default Dataset (VTU 5th Sem CS Context)
+    const defaultData = {
+      faculty: [
+        {
+          id: "F01",
+          name: "Dr. M. Suresh Kumar",
+          designation: "Professor & HOD",
+          maxHours: 14,
+          responsibility: "Head of Department & BOS Chairman",
+          subjects: [
+            { code: "BCS501", name: "Software Engineering & PM", type: "Theory", hours: 4 },
+            { code: "BCS586", name: "Mini Project Guidance", type: "Lab", hours: 4 }
+          ]
+        },
+        {
+          id: "F02",
+          name: "Prof. Anitha Devi",
+          designation: "Associate Professor",
+          maxHours: 16,
+          responsibility: "NBA Accreditation & Exam Coordinator",
+          subjects: [
+            { code: "BCS502", name: "Computer Networks", type: "Theory", hours: 4 },
+            { code: "BCSL504", name: "Web Technology Lab", type: "Lab", hours: 4 },
+            { code: "BCS302", name: "Digital Design & CO", type: "Theory", hours: 4 }
+          ]
+        },
+        {
+          id: "F03",
+          name: "Prof. Raghavendra Rao",
+          designation: "Assistant Professor",
+          maxHours: 18,
+          responsibility: "Timetable In-Charge & Placement Cell",
+          subjects: [
+            { code: "BCS503", name: "Theory of Computation", type: "Theory", hours: 4 },
+            { code: "BCS515C", name: "Unix System Programming", type: "Theory", hours: 3 },
+            { code: "BCSL504", name: "Web Technology Lab (B2)", type: "Lab", hours: 4 }
+          ]
+        },
+        {
+          id: "F04",
+          name: "Prof. Kavitha N.",
+          designation: "Assistant Professor",
+          maxHours: 18,
+          responsibility: "IoT & Research Lab Coordinator",
+          subjects: [
+            { code: "BCS502", name: "Computer Networks (Sec B)", type: "Theory", hours: 4 },
+            { code: "BCS503", name: "Theory of Computation (Sec B)", type: "Theory", hours: 4 },
+            { code: "BCS515C", name: "Unix Lab Batch A", type: "Lab", hours: 2 },
+            { code: "BCS701", name: "Internet of Things", type: "Theory", hours: 4 },
+            { code: "BCS702", name: "Cloud Computing", type: "Theory", hours: 5 }
+          ]
+        }
+      ],
+      timetable: {
+        Monday: [
+          { facId: "F03", text: "BCS503 (ToC) - LH101" },
+          { facId: "F02", text: "BCS502 (CN) - LH101" },
+          { facId: "F01", text: "BCS501 (SEPM) - LH101" },
+          { facId: "F03", text: "BCS515C (Unix) - LH101" },
+          { facId: "F02", text: "BCSL504 Web Tech Lab (Lab-2)" }
+        ],
+        Tuesday: [
+          { facId: "F02", text: "BCS502 (CN) - LH101" },
+          { facId: "F03", text: "BCS503 (ToC) - LH101" },
+          { facId: "F03", text: "BCS515C (Unix) - LH101" },
+          { facId: "F01", text: "BCS501 (SEPM) - LH101" },
+          { facId: "F04", text: "Unix Programming Lab (Lab-1)" }
+        ],
+        Wednesday: [
+          { facId: "F01", text: "BCS501 (SEPM) - LH101" },
+          { facId: "F03", text: "BCS503 (ToC) - LH101" },
+          { facId: "F02", text: "BCS502 (CN) - LH101" },
+          { facId: "F04", text: "Tutorial / Mentoring - LH101" },
+          { facId: "F01", text: "BCS586 Mini Project Review" }
+        ],
+        Thursday: [
+          { facId: "F03", text: "BCS515C (Unix) - LH101" },
+          { facId: "F01", text: "BCS501 (SEPM) - LH101" },
+          { facId: "F03", text: "BCS503 (ToC) - LH101" },
+          { facId: "F02", text: "BCS502 (CN) - LH101" },
+          { facId: "F03", text: "BCSL504 Web Tech Lab B2 (Lab-2)" }
+        ],
+        Friday: [
+          { facId: "F02", text: "BCS502 (CN) - LH101" },
+          { facId: "F04", text: "Dept. Seminar / Placement" },
+          { facId: "F01", text: "BCS501 (SEPM) - LH101" },
+          { facId: "F03", text: "BCS503 Remedial - LH101" },
+          { facId: "F01", text: "Dept. Faculty Meeting" }
+        ]
+      }
+    };
+
+    let appData = JSON.parse(localStorage.getItem("fwms_data")) || JSON.parse(JSON.stringify(defaultData));
+    let currentRole = "admin"; // 'admin' or 'faculty'
+    let loggedInFacultyId = "ALL";
+    let chartInstance = null;
+
+    function saveData() {
+      localStorage.setItem("fwms_data", JSON.stringify(appData));
+    }
+
+    function resetDemoData() {
+      if (confirm("Reset all faculty, subjects, and timetable data to default?")) {
+        appData = JSON.parse(JSON.stringify(defaultData));
+        saveData();
+        renderAll();
+      }
+    }
+
+    // Login Tab Switcher
+    function switchLoginTab(role) {
+      const adminForm = document.getElementById("admin-login-form");
+      const facForm = document.getElementById("faculty-login-form");
+      const tabAdmin = document.getElementById("tab-admin");
+      const tabFac = document.getElementById("tab-faculty");
+
+      if (role === "admin") {
+        adminForm.classList.remove("hidden");
+        facForm.classList.add("hidden");
+        tabAdmin.className = "flex-1 py-3 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600 bg-indigo-50/50 transition";
+        tabFac.className = "flex-1 py-3 text-sm font-semibold text-slate-500 hover:text-slate-700 transition";
+      } else {
+        populateLoginFacultyDropdown();
+        adminForm.classList.add("hidden");
+        facForm.classList.remove("hidden");
+        tabFac.className = "flex-1 py-3 text-sm font-semibold text-emerald-600 border-b-2 border-emerald-600 bg-emerald-50/50 transition";
+        tabAdmin.className = "flex-1 py-3 text-sm font-semibold text-slate-500 hover:text-slate-700 transition";
+      }
+    }
+
+    function populateLoginFacultyDropdown() {
+      const sel = document.getElementById("faculty-select-login");
+      sel.innerHTML = `<option value="ALL">General Department View (All Faculty)</option>`;
+      appData.faculty.forEach(f => {
+        sel.innerHTML += `<option value="${f.id}">${f.name} (${f.designation})</option>`;
+      });
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById("admin-user").value.trim();
+      const p = document.getElementById("admin-pass").value.trim();
+      if (u === "admin" && p === "admin123") {
+        currentRole = "admin";
+        loggedInFacultyId = "ALL";
+        enterApp();
+      } else {
+        document.getElementById("login-error").classList.remove("hidden");
+      }
+    }
+
+    function handleFacultyLogin(e) {
+      e.preventDefault();
+      currentRole = "faculty";
+      loggedInFacultyId = document.getElementById("faculty-select-login").value;
+      enterApp();
+    }
+
+    function enterApp() {
+      document.getElementById("login-screen").classList.add("hidden");
+      document.getElementById("app-screen").classList.remove("hidden");
+
+      const roleBadge = document.getElementById("role-badge");
+      const adminEls = document.querySelectorAll(".admin-only");
+      const resetBtn = document.getElementById("reset-demo-btn");
+
+      if (currentRole === "admin") {
+        roleBadge.textContent = "Administrator Portal (Full Edit Access)";
+        roleBadge.className = "text-[11px] uppercase tracking-wider text-indigo-300 font-semibold";
+        adminEls.forEach(el => el.classList.remove("hidden"));
+        resetBtn.classList.remove("hidden");
+      } else {
+        const facObj = appData.faculty.find(f => f.id === loggedInFacultyId);
+        roleBadge.textContent = facObj ? `Faculty View: ${facObj.name}` : "General Department View (Read-Only)";
+        roleBadge.className = "text-[11px] uppercase tracking-wider text-emerald-300 font-semibold";
+        adminEls.forEach(el => el.classList.add("hidden"));
+        resetBtn.classList.add("hidden");
+      }
+
+      populateDropdowns();
+      document.getElementById("filter-faculty-select").value = loggedInFacultyId;
+      document.getElementById("timetable-faculty-filter").value = loggedInFacultyId;
+      showSection("overview");
+      renderAll();
+    }
+
+    function logout() {
+      document.getElementById("app-screen").classList.add("hidden");
+      document.getElementById("login-screen").classList.remove("hidden");
+      document.getElementById("login-error").classList.add("hidden");
+    }
+
+    function showSection(sec) {
+      ["overview", "timetable", "responsibilities", "admin-panel"].forEach(id => {
+        document.getElementById(`sec-${id}`).classList.add("hidden");
+        const btn = document.getElementById(`nav-${id}`);
+        if (btn) {
+          btn.className = btn.className.replace("bg-indigo-600 text-white", "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200");
+        }
+      });
+      document.getElementById(`sec-${sec}`).classList.remove("hidden");
+      const activeBtn = document.getElementById(`nav-${sec}`);
+      if (activeBtn) {
+        activeBtn.className = activeBtn.className.replace("bg-white text-slate-600 hover:bg-slate-100 border border-slate-200", "bg-indigo-600 text-white");
+      }
+    }
+
+    function populateDropdowns() {
+      const filterSel = document.getElementById("filter-faculty-select");
+      const ttFilterSel = document.getElementById("timetable-faculty-filter");
+      const assignSel = document.getElementById("assign-fac-select");
+      const ttFacSel = document.getElementById("tt-faculty");
+
+      filterSel.innerHTML = `<option value="ALL">All Department Faculty</option>`;
+      ttFilterSel.innerHTML = `<option value="ALL">Show Complete Class Timetable</option>`;
+      assignSel.innerHTML = "";
+      ttFacSel.innerHTML = "";
+
+      appData.faculty.forEach(f => {
+        filterSel.innerHTML += `<option value="${f.id}">${f.name}</option>`;
+        ttFilterSel.innerHTML += `<option value="${f.id}">${f.name}</option>`;
+        assignSel.innerHTML += `<option value="${f.id}">${f.name}</option>`;
+        ttFacSel.innerHTML += `<option value="${f.id}">${f.name}</option>`;
+      });
+    }
+
+    function renderAll() {
+      const selectedFac = document.getElementById("filter-faculty-select").value;
+      const filteredFaculty = selectedFac === "ALL"
+        ? appData.faculty
+        : appData.faculty.filter(f => f.id === selectedFac);
+
+      // Compute KPIs across whole department
+      let totalSubjects = 0;
+      let totalDeptHours = 0;
+      let overloadedCount = 0;
+
+      appData.faculty.forEach(f => {
+        const hrs = f.subjects.reduce((sum, s) => sum + s.hours, 0);
+        totalSubjects += f.subjects.length;
+        totalDeptHours += hrs;
+        if (hrs > f.maxHours) overloadedCount++;
+      });
+
+      document.getElementById("stat-faculty").textContent = appData.faculty.length;
+      document.getElementById("stat-subjects").textContent = totalSubjects;
+      document.getElementById("stat-hours").textContent = `${totalDeptHours} hrs`;
+      document.getElementById("stat-overload").textContent = overloadedCount;
+
+      // Render Workload Table
+      const tbody = document.getElementById("workload-table-body");
+      tbody.innerHTML = "";
+
+      filteredFaculty.forEach(f => {
+        const totalHrs = f.subjects.reduce((sum, s) => sum + s.hours, 0);
+        const isOver = totalHrs > f.maxHours;
+
+        const subjectBadges = f.subjects.map((s, idx) => `
+          <span class="inline-flex items-center gap-1 bg-slate-100 border border-slate-200 text-slate-700 px-2 py-0.5 rounded text-xs mr-1 mb-1">
+            <strong>${s.code}</strong>: ${s.name} (${s.hours}h)
+            ${currentRole === "admin" ? `<button onclick="removeSubject('${f.id}', ${idx})" class="text-rose-500 hover:text-rose-700 ml-1 font-bold" title="Remove Subject">&times;</button>` : ""}
+          </span>
+        `).join("");
+
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="p-3.5 align-top">
+              <div class="font-bold text-slate-800">${f.name}</div>
+              <div class="text-xs text-slate-500">${f.designation}</div>
+              ${currentRole === "admin" ? `<button onclick="deleteFaculty('${f.id}')" class="text-[11px] text-rose-600 hover:underline mt-1">Remove Faculty</button>` : ""}
+            </td>
+            <td class="p-3.5 align-top">${subjectBadges || '<span class="text-xs text-slate-400 italic">No subjects assigned</span>'}</td>
+            <td class="p-3.5 text-center align-top font-mono font-semibold">
+              <span class="${isOver ? 'text-rose-600' : 'text-slate-800'}">${totalHrs}</span> / ${f.maxHours} hrs
+            </td>
+            <td class="p-3.5 text-center align-top">
+              ${isOver
+                ? `<span class="inline-block bg-rose-100 text-rose-700 text-xs font-bold px-2.5 py-1 rounded-full">Overloaded (+${totalHrs - f.maxHours}h)</span>`
+                : `<span class="inline-block bg-emerald-100 text-emerald-700 text-xs font-bold px-2.5 py-1 rounded-full">Balanced</span>`
+              }
+            </td>
+          </tr>
+        `;
+      });
+
+      renderChart();
+      renderTimetable();
+      renderResponsibilities();
+      lucide.createIcons();
+    }
+
+    function renderChart() {
+      const ctx = document.getElementById("workloadChart").getContext("2d");
+      const labels = appData.faculty.map(f => f.name.replace("Prof. ", "").replace("Dr. ", ""));
+      const assignedData = appData.faculty.map(f => f.subjects.reduce((sum, s) => sum + s.hours, 0));
+      const maxData = appData.faculty.map(f => f.maxHours);
+
+      if (chartInstance) chartInstance.destroy();
+
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Assigned Hours",
+              data: assignedData,
+              backgroundColor: assignedData.map((val, i) => val > maxData[i] ? "#e11d48" : "#4f46e5"),
+              borderRadius: 6
+            },
+            {
+              label: "Max Allowed Limit",
+              data: maxData,
+              backgroundColor: "#cbd5e1",
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: { y: { beginAtZero: true, max: 24 } }
+        }
+      });
+    }
+
+    function renderTimetable() {
+      const filterId = document.getElementById("timetable-faculty-filter").value;
+      const tbody = document.getElementById("timetable-body");
+      tbody.innerHTML = "";
+
+      Object.keys(appData.timetable).forEach(day => {
+        const slots = appData.timetable[day];
+        const cells = slots.map(slot => {
+          const fac = appData.faculty.find(f => f.id === slot.facId);
+          const facName = fac ? fac.name : "Staff";
+          const isHighlighted = filterId === "ALL" || slot.facId === filterId;
+
+          return `
+            <td class="p-3 border-r border-slate-200 align-top ${isHighlighted ? 'bg-white' : 'bg-slate-100 opacity-40'}">
+              <div class="font-semibold text-slate-800 text-xs">${slot.text}</div>
+              <div class="text-[11px] text-indigo-600 font-medium mt-0.5">${facName}</div>
+            </td>
+          `;
+        }).join("");
+
+        tbody.innerHTML += `
+          <tr>
+            <td class="p-3 font-bold bg-slate-50 text-slate-700 border-r border-slate-200">${day}</td>
+            ${cells}
+          </tr>
+        `;
+      });
+    }
+
+    function renderResponsibilities() {
+      const grid = document.getElementById("responsibilities-grid");
+      grid.innerHTML = "";
+      appData.faculty.forEach(f => {
+        grid.innerHTML += `
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">${f.designation}</span>
+              <h3 class="font-bold text-slate-800 text-base mt-0.5">${f.name}</h3>
+              <p class="text-sm text-slate-600 mt-2 bg-white p-2.5 rounded-lg border border-slate-200">
+                <strong>Portfolio:</strong> ${f.responsibility}
+              </p>
+            </div>
+            <div class="mt-3 text-xs text-slate-500 flex justify-between">
+              <span>Subjects Handled: ${f.subjects.length}</span>
+              <span>Total Load: ${f.subjects.reduce((s, x) => s + x.hours, 0)} hrs/wk</span>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    // ==================== ADMIN ACTIONS ====================
+    function addFaculty(e) {
+      e.preventDefault();
+      const name = document.getElementById("new-fac-name").value.trim();
+      const designation = document.getElementById("new-fac-desig").value;
+      const responsibility = document.getElementById("new-fac-role").value.trim();
+      const maxHours = parseInt(document.getElementById("new-fac-max").value, 10);
+
+      const newId = "F" + Date.now().toString().slice(-4);
+      appData.faculty.push({
+        id: newId,
+        name,
+        designation,
+        maxHours,
+        responsibility,
+        subjects: []
+      });
+
+      saveData();
+      populateDropdowns();
+      renderAll();
+      e.target.reset();
+      alert(`Added ${name} successfully!`);
+    }
+
+    function deleteFaculty(facId) {
+      if (!confirm("Delete this faculty member and unassign their subjects?")) return;
+      appData.faculty = appData.faculty.filter(f => f.id !== facId);
+      saveData();
+      populateDropdowns();
+      renderAll();
+    }
+
+    function assignSubject(e) {
+      e.preventDefault();
+      const facId = document.getElementById("assign-fac-select").value;
+      const code = document.getElementById("new-sub-code").value.trim().toUpperCase();
+      const name = document.getElementById("new-sub-name").value.trim();
+      const typeVal = document.getElementById("new-sub-type").value;
+
+      const hours = typeVal.includes("4h") ? 4 : typeVal.includes("3h") ? 3 : 2;
+      const type = typeVal.includes("Lab") ? "Lab" : "Theory";
+
+      const fac = appData.faculty.find(f => f.id === facId);
+      if (fac) {
+        fac.subjects.push({ code, name, type, hours });
+        saveData();
+        renderAll();
+        e.target.reset();
+        alert(`Assigned ${code} (${hours} hrs) to ${fac.name}.`);
+      }
+    }
+
+    function removeSubject(facId, subIndex) {
+      const fac = appData.faculty.find(f => f.id === facId);
+      if (fac) {
+        fac.subjects.splice(subIndex, 1);
+        saveData();
+        renderAll();
+      }
+    }
+
+    function updateTimetableSlot(e) {
+      e.preventDefault();
+      const day = document.getElementById("tt-day").value;
+      const slotIdx = parseInt(document.getElementById("tt-slot").value, 10);
+      const facId = document.getElementById("tt-faculty").value;
+      const text = document.getElementById("tt-subject").value.trim();
+
+      appData.timetable[day][slotIdx] = { facId, text };
+      saveData();
+      renderTimetable();
+      e.target.reset();
+      alert(`Timetable updated for ${day}!`);
+    }
+
+    // Initialize icons on load
+    lucide.createIcons();
+  </script>
+</body>
+</html>
